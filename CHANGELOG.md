@@ -1,5 +1,26 @@
 # Changelog — Coffee with IT
 
+## v4.8 — 2026-12-14
+- **Automatic deployment (GitHub Actions).** New workflow `.github/workflows/deploy-apps-script.yml`: every push to `main` that changes
+  `apps-script/`, `index.html` or `i18n/` checks the version, pushes the code to the Apps Script project with `clasp`, creates a new
+  numbered version (`v4.8 · <commit>`) and points the **existing** web-app deployment at it — the `/exec` link does not change.
+  The commit is tagged `v4.8`. Can also be run by hand (Actions › Deploy Apps Script › Run workflow).
+- **Safety checks before deploying:** the version must match in `Code.gs`, the pages, `CHANGELOG.md` and `README.md`; the pages must be
+  in sync with `i18n/` (`build.py`); and a version that was already deployed (tag exists) is refused — every update needs a new number.
+- Uses the repository secrets `CLASPRC_JSON`, `SCRIPT_ID`, `DEPLOYMENT_ID` (never printed in the logs). Accepts `~/.clasprc.json` from
+  clasp 2.x or 3.x.
+- `apps-script/` is now kept in the repository (source for the deployment).
+
+## v4.7 — 2026-12-14
+- **Automatic sign-in with the browser's Google account.** The GitHub sign-in page (`index.html`) now opens the app by itself after a
+  2-second pause («جارٍ الدخول تلقائيًا بحساب المتصفح…»), so nobody needs to click «تسجيل الدخول». The app address
+  (`/a/macros/sr.edu.sa/`) makes Google use the university account already signed in to the browser; if none is signed in, Google's
+  sign-in page appears; non-@sr.edu.sa accounts are still refused by the app.
+  - «إيقاف» stops it for this visit; unticking «الدخول تلقائيًا عند فتح الصفحة» turns it off on that device; `?auto=0` in the link
+    turns it off for that link. It does not repeat when the user comes back with the Back button.
+  - Language and theme still travel with the link. The QR code (ictsru.github.io/coffee) gets the same automatic sign-in.
+- Only `index.html` changed in behaviour; the Apps Script files carry the new version number.
+
 ## v4.6 — 2026-11-02
 - **Fix: slots every 30 minutes again.** v4.5 lined slots up on the Settings › `SlotMinutes` grid; where that value was 60, the half-hour slots
   were switched off and the booking page showed one slot per hour. One-time automatic fix on the first load after deploying:

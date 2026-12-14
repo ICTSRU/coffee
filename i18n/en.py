@@ -319,3 +319,11 @@ EN.update({
 "مدة الجلسة المخططة: 30 دقيقة. اتركه فارغًا إن لم تُعقد الجلسة.": "Planned session length: 30 minutes. Leave empty if the session did not take place.",
 "مثال: 30": "e.g. 30",
 })
+
+# v4.7 — automatic sign-in
+EN.update({
+"يتم الدخول تلقائيًا بحساب الجامعة": "You are signed in automatically with the university account",
+"المفتوح في متصفحك. إن لم تكن مسجّلًا، تظهر صفحة تسجيل الدخول من Google.": "open in your browser. If you are not signed in, Google's sign-in page appears.",
+"الدخول تلقائيًا عند فتح الصفحة": "Sign in automatically when this page opens", "إيقاف": "Stop",
+"إن كان متصفحك مسجّلًا بأكثر من حساب جامعي، اختر الحساب المطلوب من قائمة Google. ·": "If your browser has more than one university account, choose the one you want from Google's list. ·",
+})

@@ -1,0 +1,125 @@
+# Coffee with IT — automatic Apps Script deployment
+# On every push to main that changes apps-script/: check the version is bumped everywhere,
+# push the code to the Apps Script project, create a new numbered version, and point the
+# existing web-app deployment at it (the /exec link stays the same). Then tag the commit vX.Y.
+#
+# Repository secrets (Settings › Secrets and variables › Actions):
+#   CLASPRC_JSON   full contents of ~/.clasprc.json after `clasp login` with the deploying account
+#   SCRIPT_ID      Apps Script project ID (Project Settings › IDs)
+#   DEPLOYMENT_ID  ID of the live web-app deployment (Deploy › Manage deployments), AKfycb…
+name: Deploy Apps Script
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps-script/**'
+      - 'index.html'
+      - 'i18n/**'
+      - '.github/workflows/deploy-apps-script.yml'
+      - '.github/scripts/**'
+  workflow_dispatch:
+    inputs:
+      redeploy:
+        description: 'Deploy even if this version was already deployed (tag exists)'
+        type: boolean
+        default: false
+
+concurrency:
+  group: deploy-apps-script
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # to push the vX.Y tag
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check version is bumped everywhere
+        id: ver
+        run: python3 .github/scripts/check_version.py
+
+      - name: Check i18n build is up to date
+        run: |
+          (cd i18n && python3 build.py >/dev/null)
+          if ! git diff --quiet -- apps-script index.html; then
+            git diff --stat -- apps-script index.html
+            echo "::error::Pages are out of sync with i18n/ — run 'cd i18n && python3 build.py' and commit the result."
+            exit 1
+          fi
+
+      - name: Require a new version number
+        if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.redeploy) }}
+        env:
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$V" >/dev/null; then
+            echo "::error::v$V was already deployed (tag v$V exists). Bump APP_VERSION, the pages, CHANGELOG and README to the next version (e.g. 4.9 → 5.0)."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Configure clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+          SCRIPT_ID: ${{ secrets.SCRIPT_ID }}
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+        run: |
+          [ -n "$SCRIPT_ID" ]     || { echo "::error::Secret SCRIPT_ID is missing."; exit 1; }
+          [ -n "$DEPLOYMENT_ID" ] || { echo "::error::Secret DEPLOYMENT_ID is missing."; exit 1; }
+          python3 .github/scripts/clasprc.py
+          printf '{"scriptId":"%s","rootDir":"apps-script"}\n' "$SCRIPT_ID" > .clasp.json
+
+      - name: Push code to Apps Script
+        run: |
+          ls apps-script
+          clasp push --force
+
+      - name: Create version and update the web-app deployment
+        id: deploy
+        env:
+          DEPLOYMENT_ID: ${{ secrets.DEPLOYMENT_ID }}
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          DESC="v$V · ${GITHUB_SHA::7}"
+          OUT=$(clasp version "$DESC")
+          echo "$OUT"
+          N=$(echo "$OUT" | grep -oE 'version [0-9]+' | grep -oE '[0-9]+' | tail -1)
+          [ -n "$N" ] || { echo "::error::Could not read the new version number from clasp."; exit 1; }
+          clasp deploy --deploymentId "$DEPLOYMENT_ID" --versionNumber "$N" --description "$DESC"
+          echo "number=$N" >> "$GITHUB_OUTPUT"
+
+      - name: Tag the release
+        env:
+          V: ${{ steps.ver.outputs.version }}
+        run: |
+          git tag -f "v$V"
+          git push -f origin "refs/tags/v$V"
+
+      - name: Summary
+        if: always()
+        env:
+          V: ${{ steps.ver.outputs.version }}
+          N: ${{ steps.deploy.outputs.number }}
+          STATUS: ${{ job.status }}
+        run: |
+          {
+            echo "### Coffee with IT · v${V:-?}"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Result | $STATUS |"
+            echo "| Apps Script version | ${N:-—} |"
+            echo "| Commit | \`${GITHUB_SHA::7}\` |"
+            echo "| Web app | same /exec link (deployment updated in place) |"
+          } >> "$GITHUB_STEP_SUMMARY"

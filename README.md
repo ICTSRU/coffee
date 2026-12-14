@@ -1,4 +1,4 @@
-# Coffee with IT · v4.6
+# Coffee with IT · v4.8
 
 **Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)**
 
@@ -41,7 +41,36 @@ Booking system for the 30-minute **Coffee with IT** sessions. Staff choose a **t
 | SignIns | Email, Date, Time for each visit |
 | Ratings | **Created automatically.** One row per rated booking: Timestamp, BookingId, Email, Name, Department, Topic, SessionDate, SessionTime, Mode, Rating (1–5), Comment, UpdatedAt |
 
-## Updating the live app to v4.6
+## Automatic deployment (v4.8+)
+
+Every push to `main` that changes `apps-script/`, `index.html` or `i18n/` runs **Actions › Deploy Apps Script**:
+
+| Step | What it does |
+|---|---|
+| 1 · Version check | `APP_VERSION` in Code.gs must match the pages, the top of CHANGELOG.md and the README title |
+| 2 · i18n check | `cd i18n && python3 build.py` must not change any page |
+| 3 · New number | Refused if tag `vX.Y` already exists — bump the version first (4.9 → 5.0) |
+| 4 · Push | `clasp push --force` — replaces **all** files of the online Apps Script project with `apps-script/` |
+| 5 · Deploy | `clasp version` + `clasp deploy -i $DEPLOYMENT_ID` — same `/exec` link, new version |
+| 6 · Tag | Tags the commit `vX.Y`; result shown in the run summary |
+
+GitHub Pages keeps serving `index.html` from `main` as before.
+
+**One-time setup (done):** repository secrets `CLASPRC_JSON` (contents of `~/.clasprc.json` after `clasp login` as the deploying account),
+`SCRIPT_ID`, `DEPLOYMENT_ID`. Also required: *Google Apps Script API* switched **on** for that account at
+https://script.google.com/home/usersettings. If the refresh token expires or the password changes, run `clasp login` again and replace
+`CLASPRC_JSON`.
+
+**Release routine:** change the files → bump the version everywhere (Code.gs ×2, page badges/demo data, index.html footer, CHANGELOG,
+README) → `cd i18n && python3 build.py` → commit to `main`. To re-deploy the same version, run the workflow by hand with *redeploy* ticked.
+
+## Updating the live app to v4.8
+
+**From v4.7 → v4.8:** nothing to do by hand — pushing this version to `main` deploys it. The first run replaces any files edited directly in
+the Apps Script editor, so make future changes in the repository only.
+
+**From v4.6 → v4.7:** upload `index.html` to the `coffee` repository (automatic sign-in). Optionally replace the Apps Script files and deploy a
+new version so the pages show v4.7. Keep the web app deployed as *Execute as: Me* and *Who has access: anyone in sr.edu.sa*.
 
 **From v4.5 → v4.6:** replace **Code.gs** (other files: version number only), deploy a new version, then open the booking page or the
 admin dashboard once — slots become available every 30 minutes automatically. If needed, run the sheet menu item
