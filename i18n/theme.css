@@ -22,6 +22,30 @@
   :root[data-theme="dark"]{color-scheme:light;--bg:#fff;--surface:#fff;--surface-2:#fbfaff;--field:#fff;--ink:#241436;--muted:#6b5a80;--border:rgba(80,30,140,.12);
     --purple-light:#f0ebf8;--blue-light:#e6f3fa;--heading:#3a1464;--accent:#501e8c;--past-bg:#f2f4f7;--past-ink:#475467;--zoom-ink:#08537f;
     --office-bg:#fdf2fa;--office-ink:#9e165f;--red:#b42318;--red-light:#fef3f2;--green:#067647;--green-light:#ecfdf3;--amber:#b54708;--amber-light:#fffaeb}}
+/* v4.9 — help menu */
+.cwi-hw{position:relative}
+.cwi-help span{font-family:'Cairo',Tahoma,Arial,sans-serif}
+.cwi-hm{position:absolute;top:calc(100% + 6px);inset-inline-start:0;z-index:60;min-width:270px;background:var(--surface,#fff);border:1px solid var(--field-border);
+  border-radius:8px;box-shadow:0 12px 32px rgba(36,20,54,.18);padding:6px;display:flex;flex-direction:column}
+.cwi-hm[hidden]{display:none}
+.cwi-hi{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border:0;border-radius:6px;background:none;color:var(--ink,#241436);font:inherit;font-size:14px;
+  text-align:start;text-decoration:none;cursor:pointer;width:100%}
+.cwi-hi svg{flex:0 0 auto;margin-top:3px;color:var(--accent)}
+.cwi-hi b{display:block;font-weight:700}.cwi-hi small{display:block;color:var(--muted,#6b5a80);font-size:12px}
+.cwi-hi:hover,.cwi-hi:focus-visible{background:var(--purple-light,#f0ebf8);outline:none}
+.cwi-hd{position:fixed;inset:0;z-index:100;background:rgba(20,10,35,.62);display:flex;align-items:center;justify-content:center;padding:16px}
+.cwi-hd[hidden]{display:none}
+.cwi-hbox{background:var(--surface,#fff);color:var(--ink,#241436);border-radius:10px;width:min(880px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:16px 18px;
+  box-shadow:0 20px 60px rgba(0,0,0,.35);font-family:'Cairo',Tahoma,Arial,sans-serif}
+.cwi-hhead{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+.cwi-hhead h2{margin:0;font-size:18px;color:var(--heading)}
+.cwi-hbox video{display:block;width:100%;aspect-ratio:16/9;background:#1b0f2e;border-radius:6px}
+.cwi-hopen{margin:6px 0 0;font-size:13px}.cwi-hopen a{color:var(--accent)}
+.cwi-hbox h3{font-size:16px;color:var(--heading);margin:14px 0 6px}
+.cwi-hbox ol{margin:0;padding-inline-start:22px;line-height:1.9;font-size:14px}
+html.cwi-noscroll{overflow:hidden}
+@media (max-width:520px){.cwi-help span{display:none}.cwi-hm{inset-inline-start:auto;inset-inline-end:-80px}}
+@media print{.cwi-hd{display:none}}
 /* ===== end theme ===== */
 /* logo placement stays as on the university letterhead in both languages: SRU right, ICTD left; ITOC bottom-left */
 html[dir="ltr"] .brand .in{flex-direction:row-reverse}

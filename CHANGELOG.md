@@ -1,5 +1,18 @@
 # Changelog — Coffee with IT
 
+## v4.9 — 2026-12-22
+- **Help menu on every page.** New «مساعدة / Help» button in the white brand bar (next to English and dark mode) on the sign-in, booking,
+  «جلساتي», rating and admin pages. It opens a menu with:
+  - **Video: how to use the platform** — a 68-second guide in Arabic or English (follows the page language), played in a pop-up player.
+  - **Quick booking steps** — the same six steps as text.
+  - **Contact the Service Desk** — e-mail to servicedesk@sr.edu.sa.
+- **Video guide** (`help/guide-ar.mp4`, `help/guide-en.mp4`, 1080p, captions burnt in): sign-in → date → time → attendance (incl. office
+  details) → topic / other topic → your details → confirm → confirmation → «حجوزاتي القائمة» (cancel) → rating → «جلساتي» for presenters →
+  language / theme / Help. Served from GitHub Pages: `https://ictsru.github.io/coffee/help/`.
+- Direct link that opens the guide: add `?help=1` to any page address (e.g. `https://ictsru.github.io/coffee/?help=1`). On the sign-in page,
+  opening Help or `?help=1` pauses automatic sign-in.
+- Fix (English): the booking button read «Booking confirmation»; it now reads «Confirm booking».
+
 ## v4.8 — 2026-12-14
 - **Automatic deployment (GitHub Actions).** New workflow `.github/workflows/deploy-apps-script.yml`: every push to `main` that changes
   `apps-script/`, `index.html` or `i18n/` checks the version, pushes the code to the Apps Script project with `clasp`, creates a new

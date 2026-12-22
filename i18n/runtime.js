@@ -209,6 +209,84 @@
     CWI.theme = t === 'dark' ? 'dark' : 'light'; CWI.themeSet = true; put(KT, CWI.theme);
     applyRoot(); syncButtons(); fire('theme');
   };
+
+  /* ---------- v4.9 — help menu: «مساعدة» button → video guide, quick steps, support ---------- */
+  var HELP_BASE = 'https://ictsru.github.io/coffee/help/';
+  var ICON_HELP = '<svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>';
+  var ICON_PLAY = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+  var ICON_LIST = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg>';
+  var ICON_MAIL = '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="m22 7-10 6L2 7"/></svg>';
+  var HT = {
+    ar: { btn: 'مساعدة', video: 'فيديو: طريقة استخدام المنصة', videoSub: 'فيديو قصير — نحو دقيقة', steps: 'خطوات الحجز السريعة', support: 'تواصل مع الدعم الفني',
+      title: 'طريقة استخدام منصة Coffee with IT', close: 'إغلاق', open: 'فتح الفيديو في نافذة جديدة',
+      list: ['افتح رابط المنصة — يتم دخولك تلقائيًا بحساب الجامعة @sr.edu.sa.', 'اختر اليوم، ثم الوقت المناسب (مدة الجلسة 30 دقيقة؛ المواعيد المشطوبة محجوزة).',
+        'اختر طريقة الحضور: حضوري، أو في مكتبك (أدخل المبنى والمكتب)، أو عن بُعد عبر Zoom.', 'اختر موضوع الجلسة — أو «موضوع آخر» واكتب سؤالك — ثم اختر إدارتك.',
+        'راجع الملخص واضغط «تأكيد الحجز»؛ يصلك بريد تأكيد ودعوة تقويم، ويمكنك الإلغاء من «حجوزاتي القائمة».', 'بعد الجلسة يصلك رابط لتقييمها. مقدّمو الجلسات يسجّلون المدة والملاحظات من «جلساتي».'] },
+    en: { btn: 'Help', video: 'Video: how to use the platform', videoSub: 'A short video — about a minute', steps: 'Quick booking steps', support: 'Contact the Service Desk',
+      title: 'How to use Coffee with IT', close: 'Close', open: 'Open the video in a new tab',
+      list: ['Open the platform link — you are signed in automatically with your @sr.edu.sa account.', 'Pick a day, then a time (sessions are 30 minutes; struck-through times are booked).',
+        'Choose how to meet: in person, at your office (enter building and office), or remotely on Zoom.', 'Choose a topic — or «Another topic or a question…» and type it — then your department.',
+        'Check the summary and press «Confirm booking»; you get a confirmation e-mail and a calendar invite, and can cancel under «My upcoming bookings».', 'After the session you get a link to rate it. Presenters record length and notes in «My sessions».'] }
+  };
+  var bHelp, helpMenu, helpDlg;
+  function h(tag, cls, html) { var e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; }
+  function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function closeMenu() { if (helpMenu) { helpMenu.hidden = true; bHelp.setAttribute('aria-expanded', 'false'); } }
+  function buildMenu() {
+    var t = HT[CWI.lang];
+    bHelp.innerHTML = ICON_HELP + '<span>' + t.btn + '</span>';
+    bHelp.setAttribute('aria-label', t.btn);
+    helpMenu.innerHTML = '';
+    function item(icon, label, sub, fn, href) {
+      var a = h(href ? 'a' : 'button', 'cwi-hi', icon + '<span><b>' + esc(label) + '</b>' + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span>');
+      a.setAttribute('role', 'menuitem');
+      if (href) { a.href = href; a.target = '_blank'; a.rel = 'noopener'; } else a.type = 'button';
+      a.addEventListener('click', function () { closeMenu(); if (fn) fn(); });
+      helpMenu.appendChild(a);
+    }
+    item(ICON_PLAY, t.video, t.videoSub, function () { openHelp(false); });
+    item(ICON_LIST, t.steps, '', function () { openHelp(true); });
+    item(ICON_MAIL, t.support, 'servicedesk@sr.edu.sa', null, 'mailto:servicedesk@sr.edu.sa?subject=Coffee%20with%20IT');
+  }
+  function openHelp(toSteps) {
+    var t = HT[CWI.lang], src = HELP_BASE + 'guide-' + CWI.lang + '.mp4';
+    if (!helpDlg) {
+      helpDlg = h('div', 'cwi-hd'); helpDlg.setAttribute('data-noi18n', ''); helpDlg.hidden = true;
+      helpDlg.addEventListener('click', function (e) { if (e.target === helpDlg) closeHelp(); });
+      document.body.appendChild(helpDlg);
+    }
+    helpDlg.setAttribute('dir', CWI.lang === 'ar' ? 'rtl' : 'ltr');
+    helpDlg.innerHTML = '<div class="cwi-hbox" role="dialog" aria-modal="true" aria-labelledby="cwiHelpT"><div class="cwi-hhead"><h2 id="cwiHelpT">' + esc(t.title) +
+      '</h2><button type="button" class="cwi-p cwi-hx" aria-label="' + esc(t.close) + '">✕</button></div>' +
+      '<video controls playsinline preload="metadata" poster="' + HELP_BASE + 'poster-' + CWI.lang + '.jpg" src="' + src + '"></video>' +
+      '<p class="cwi-hopen"><a href="' + src + '" target="_blank" rel="noopener">' + esc(t.open) + ' ↗</a></p>' +
+      '<h3 id="cwiHelpSteps">' + esc(t.steps) + '</h3><ol>' + t.list.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ol></div>';
+    helpDlg.querySelector('.cwi-hx').addEventListener('click', closeHelp);
+    helpDlg.hidden = false; document.documentElement.classList.add('cwi-noscroll'); fire('help');
+    var v = helpDlg.querySelector('video');
+    if (toSteps) helpDlg.querySelector('#cwiHelpSteps').scrollIntoView({ block: 'start' });
+    else { try { var pr = v.play(); if (pr && pr.catch) pr.catch(function () {}); } catch (e) {} }
+    helpDlg.querySelector('.cwi-hx').focus();
+  }
+  function closeHelp() {
+    if (!helpDlg || helpDlg.hidden) return;
+    var v = helpDlg.querySelector('video'); if (v) try { v.pause(); } catch (e) {}
+    helpDlg.hidden = true; document.documentElement.classList.remove('cwi-noscroll'); if (bHelp) bHelp.focus();
+  }
+  CWI.openHelp = openHelp;
+  function mountHelp(box) {
+    var wrap = h('div', 'cwi-hw');
+    bHelp = h('button', 'cwi-p cwi-help'); bHelp.type = 'button';
+    bHelp.setAttribute('aria-haspopup', 'menu'); bHelp.setAttribute('aria-expanded', 'false');
+    helpMenu = h('div', 'cwi-hm'); helpMenu.setAttribute('role', 'menu'); helpMenu.hidden = true;
+    bHelp.addEventListener('click', function (e) { e.stopPropagation(); var open = helpMenu.hidden; closeMenu(); if (open) { helpMenu.hidden = false; bHelp.setAttribute('aria-expanded', 'true'); fire('help'); } });
+    document.addEventListener('click', function (e) { if (helpMenu && !helpMenu.hidden && !wrap.contains(e.target)) closeMenu(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeMenu(); closeHelp(); } });
+    wrap.appendChild(bHelp); wrap.appendChild(helpMenu); box.appendChild(wrap);
+    buildMenu();
+    CWI.onChange(function (what) { if (what === 'lang') { buildMenu(); if (helpDlg && !helpDlg.hidden) openHelp(false); } });
+    if (qp('help') === '1') setTimeout(function () { openHelp(false); }, 300);
+  }
   function mountButtons() {
     var host = document.querySelector('.brand .in');
     if (!host) return;
@@ -219,6 +297,7 @@
     bLang.addEventListener('click', function () { CWI.setLang(CWI.lang === 'ar' ? 'en' : 'ar'); });
     bTheme.addEventListener('click', function () { CWI.setTheme(CWI.theme === 'dark' ? 'light' : 'dark'); });
     box.appendChild(bLang); box.appendChild(bTheme);
+    mountHelp(box);
     host.insertBefore(box, host.children[1] || null);
     syncButtons();
   }

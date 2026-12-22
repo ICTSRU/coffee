@@ -1,4 +1,4 @@
-# Coffee with IT · v4.8
+# Coffee with IT · v4.9
 
 **Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)**
 
@@ -63,6 +63,20 @@ https://script.google.com/home/usersettings. If the refresh token expires or the
 
 **Release routine:** change the files → bump the version everywhere (Code.gs ×2, page badges/demo data, index.html footer, CHANGELOG,
 README) → `cd i18n && python3 build.py` → commit to `main`. To re-deploy the same version, run the workflow by hand with *redeploy* ticked.
+
+## Help menu and video guide (v4.9+)
+
+| Item | Where |
+|---|---|
+| «مساعدة / Help» button | White brand bar of every page (added by `i18n/runtime.js`, so all five pages share it) |
+| Video guide | `help/guide-ar.mp4`, `help/guide-en.mp4` + posters `help/poster-*.jpg`, served by GitHub Pages |
+| Direct link | Any page address + `?help=1` opens the guide |
+
+To replace the video, upload a new file under the same name in `help/` — no code change needed.
+
+## Updating the live app to v4.9
+
+**From v4.8 → v4.9:** push to `main` — the Apps Script pages deploy automatically, and GitHub Pages publishes `index.html` and `help/`.
 
 ## Updating the live app to v4.8
 

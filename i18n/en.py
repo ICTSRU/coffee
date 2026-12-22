@@ -303,7 +303,7 @@ EN.update({"لم تُسند جلسات لمقدمين بعد — استخدم «
 # v4.4 — e-mail preview
 EN.update({
 "✉ معاينة الرسائل": "✉ Preview e-mails", "معاينة رسائل البريد": "E-mail preview", "كما تصل إلى صندوق البريد — ببيانات تجريبية": "As delivered to the inbox — with sample data",
-"الرسالة": "Message", "تأكيد الحجز": "Booking confirmation", "تحديث الحجز": "Booking update", "إلغاء الحجز": "Booking cancellation",
+"الرسالة": "Message", "تحديث الحجز": "Booking update", "إلغاء الحجز": "Booking cancellation",
 "التذكير قبل الجلسة": "Reminder before the session", "الشكر والتقييم": "Thank-you & rating", "بريد مقدم الجلسة": "Presenter e-mail",
 "العرض": "View", "سطح المكتب": "Desktop", "الجوال": "Phone", "جارٍ تجهيز المعاينة…": "Preparing the preview…", "معاينة الرسالة": "Message preview",
 "✉ إرسال هذه الرسالة إليّ": "✉ Send this e-mail to me", "إغلاق": "Close",
