@@ -1,5 +1,10 @@
 # Changelog — Coffee with IT
 
+## v5.4 — 2026-12-24
+- **Report order** («طباعة التقرير / PDF» and the PDF attached to the report e-mail): dashboard (KPIs) → مقدمو الجلسات → تقييم الجلسات →
+  الحجوزات حسب الموضوع / حسب الإدارة → طريقة الحضور → الحجوزات حسب اليوم → سجل الحجوزات. The on-screen dashboard keeps the bookings log
+  right under the KPIs.
+
 ## v5.3 — 2026-12-24
 - **Clearer staff count.** Confirmed bookings count every booking; the staff figure counts each employee once (by e-mail). The label now says
   so: «موظفًا (دون تكرار)», with «N لديه أكثر من حجز» when someone booked more than once — on the dashboard card (and so in the printed /
