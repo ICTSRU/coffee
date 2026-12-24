@@ -1,5 +1,5 @@
 /**
- * Coffee with IT — Booking System  ·  v5.2
+ * Coffee with IT — Booking System  ·  v5.3
  * Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)
  *
  * Container-bound Apps Script for the Google Sheet "Coffee with IT — Bookings".
@@ -7,7 +7,7 @@
  * Deploy as Web app → Execute as: Me · Who has access: Anyone within sr.edu.sa
  */
 
-const APP_VERSION = '5.2';
+const APP_VERSION = '5.3';
 const DOMAIN = 'sr.edu.sa';
 const SHEETS = { SETTINGS: 'Settings', SLOTS: 'Slots', BOOKINGS: 'Bookings', SIGNINS: 'SignIns', TOPICS: 'Topics', RATINGS: 'Ratings',
   PRESENTERS: 'Presenters', ADMINS: 'Admins' };
@@ -1520,11 +1520,12 @@ function reportStats_(rows, rm) {
   const conf = rows.filter(b => b.status === 'Confirmed');
   const att = conf.filter(b => b.attendance === 'Attended').length, nos = conf.filter(b => b.attendance === 'No-show').length;
   const rated = conf.filter(b => rm[b.id] && rm[b.id].rating);
-  const people = {}; conf.forEach(b => { people[b.email] = 1; });
+  const people = {}; conf.forEach(b => { people[b.email] = (people[b.email] || 0) + 1; });
   const count = key => { const m = {}; conf.forEach(b => { const k = key(b); if (k) m[k] = (m[k] || 0) + 1; }); return Object.keys(m).map(k => [k, m[k]]).sort((a, b) => b[1] - a[1]); };
   const pres = {}; conf.forEach(b => { if (!b.presenter) return; const x = pres[b.presenter] = pres[b.presenter] || { n: 0, min: 0 }; x.n++; x.min += b.durationMin || 0; });
   return {
     total: rows.length, confirmed: conf.length, cancelled: rows.length - conf.length, people: Object.keys(people).length,
+    multi: Object.keys(people).filter(e => people[e] > 1).length,
     upcoming: conf.filter(b => !b.ended).length, attended: att, noShow: nos,
     rate: att + nos ? Math.round(att * 100 / (att + nos)) + '%' : '—',
     zoom: conf.filter(b => b.mode === 'zoom').length, onsite: conf.filter(b => b.mode !== 'zoom').length,
@@ -1561,7 +1562,7 @@ function reportCsv_(rows, rm) {
 /** Short table for the e-mail body (Outlook-safe inline styles). */
 function reportMailHtml_(rows, st, o) {
   const cell = 'padding:8px 10px;border-top:1px solid ' + C.line + ';font-size:13px;vertical-align:top';
-  const kpis = [[st.confirmed, E_('حجوزات مؤكدة', 'Confirmed')], [st.people, E_('موظفًا', 'Employees')], [st.upcoming, E_('جلسات قادمة', 'Upcoming')],
+  const kpis = [[st.confirmed, E_('حجوزات مؤكدة', 'Confirmed')], [st.people, E_('موظفًا (دون تكرار)', 'Staff (unique)') + (st.multi ? '<br><span style="font-size:11px">' + E_(st.multi + ' لديه أكثر من حجز', st.multi + ' with more than one booking') + '</span>' : '')], [st.upcoming, E_('جلسات قادمة', 'Upcoming')],
     [st.rate, E_('نسبة الحضور', 'Attendance rate')], [st.avgMin, E_('متوسط زمن الجلسة (دقيقة)', 'Avg. session length (min)')], [st.avgRating, E_('متوسط التقييم', 'Average rating')]];
   const kpiHtml = '<table role="presentation" width="100%" cellpadding="0" cellspacing="6" border="0" style="margin:6px 0 14px">' +
     [0, 3].map(i => '<tr>' + kpis.slice(i, i + 3).map(k => '<td width="33%" align="center" bgcolor="' + C.light + '" style="background:' + C.light + ';border-radius:6px;padding:10px 6px">' +

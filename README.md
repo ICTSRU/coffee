@@ -1,4 +1,4 @@
-# Coffee with IT · v5.2
+# Coffee with IT · v5.3
 
 **Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)**
 
@@ -69,6 +69,10 @@ README) → `cd i18n && python3 build.py` → commit to `main`. To re-deploy the
 Admin dashboard › «تصفية الحجوزات وإعداد التقرير» › **✉ إرسال التقرير بالبريد** — sends the filtered bookings with a KPI summary in the
 e-mail body and optional PDF / Excel (CSV) attachments. Recipients: @sr.edu.sa only (max 20). Each send is logged in the **ReportsSent** sheet
 (created automatically). Sender: the ITOC address (Settings › MailFrom), as for the other e-mails.
+
+## Updating the live app to v5.3
+
+**From v5.2 → v5.3:** push to `main` — deployed automatically.
 
 ## Updating the live app to v5.2
 

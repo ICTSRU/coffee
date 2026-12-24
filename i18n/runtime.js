@@ -64,6 +64,7 @@
     [/^إلغاء حجز (.+?) \((.+)\)؟ سيُرسل إليه بريد بالإلغاء\.$/, function (m) { return 'Cancel the booking of ' + m[1] + ' (' + dates(m[2]) + ')? A cancellation e-mail will be sent.'; }],
     [/^إلغاء حجز (.+)$/, function (m) { return 'Cancel booking — ' + dates(m[1]); }],
     [/^(\d+) موظفًا$/, function (m) { return m[1] + ' staff'; }],
+    [/^(\d+) موظفًا \(دون تكرار\)( · (\d+) لديه أكثر من حجز)?$/, function (m) { return m[1] + ' staff (unique)' + (m[3] ? ' · ' + m[3] + ' with more than one booking' : ''); }],
     [/^المتاح: (\d+) موعدًا$/, function (m) { return 'Available: ' + m[1] + ' slots'; }],
     [/^(\d+) منها في مكتب الموظف$/, function (m) { return m[1] + ' at the employee\'s office'; }],
     [/^(\d+) حضر · (\d+) لم يحضر$/, function (m) { return m[1] + ' attended · ' + m[2] + ' no-show'; }],

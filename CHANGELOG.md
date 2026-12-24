@@ -1,5 +1,10 @@
 # Changelog — Coffee with IT
 
+## v5.3 — 2026-12-24
+- **Clearer staff count.** Confirmed bookings count every booking; the staff figure counts each employee once (by e-mail). The label now says
+  so: «موظفًا (دون تكرار)», with «N لديه أكثر من حجز» when someone booked more than once — on the dashboard card (and so in the printed /
+  PDF report) and in the report e-mail KPI card (e.g. 21 bookings · 20 staff (unique) · 1 with more than one booking).
+
 ## v5.2 — 2026-12-24
 - **Report e-mail — the PDF is now the same report as «طباعة التقرير / PDF».** When «تقرير PDF» is ticked, the dashboard renders itself
   with its own print layout (header, KPIs, charts, presenters, evaluation, bookings log — A4 landscape, page numbers) and attaches that
