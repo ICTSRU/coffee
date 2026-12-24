@@ -1,5 +1,16 @@
 # Changelog — Coffee with IT
 
+## v5.2 — 2026-12-24
+- **Report e-mail — the PDF is now the same report as «طباعة التقرير / PDF».** When «تقرير PDF» is ticked, the dashboard renders itself
+  with its own print layout (header, KPIs, charts, presenters, evaluation, bookings log — A4 landscape, page numbers) and attaches that
+  PDF. Pages break between cards and table rows. Libraries (html2canvas 1.4.1, jsPDF 2.5.1) load from cdnjs only when needed.
+  If they cannot load, the simplified server PDF is attached instead, so sending never fails.
+
+## v5.1 — 2026-12-24
+- **Report e-mail — «مقدمو الجلسات» fixed.** The presenter line mixed numbers and Arabic text in one cell («330 · 12دقيقة»), which
+  e-mail clients reordered. It is now a table with one value per column: **مقدم الجلسة · عدد الجلسات · إجمالي الدقائق · متوسط الجلسة
+  (دقيقة)**, plus a total row. The same table is added to the PDF attachment, above the bookings list.
+
 ## v5.0 — 2026-12-24
 - **E-mail the report (admin dashboard).** New «✉ إرسال التقرير بالبريد» button next to CSV / Print in «تصفية الحجوزات وإعداد التقرير».
   It sends exactly the bookings shown by the current filters:

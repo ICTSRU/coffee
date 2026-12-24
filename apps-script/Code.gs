@@ -1,5 +1,5 @@
 /**
- * Coffee with IT — Booking System  ·  v5.0
+ * Coffee with IT — Booking System  ·  v5.2
  * Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)
  *
  * Container-bound Apps Script for the Google Sheet "Coffee with IT — Bookings".
@@ -7,7 +7,7 @@
  * Deploy as Web app → Execute as: Me · Who has access: Anyone within sr.edu.sa
  */
 
-const APP_VERSION = '5.0';
+const APP_VERSION = '5.2';
 const DOMAIN = 'sr.edu.sa';
 const SHEETS = { SETTINGS: 'Settings', SLOTS: 'Slots', BOOKINGS: 'Bookings', SIGNINS: 'SignIns', TOPICS: 'Topics', RATINGS: 'Ratings',
   PRESENTERS: 'Presenters', ADMINS: 'Admins' };
@@ -1486,8 +1486,18 @@ function emailReport(p) {
     const att = [], names = [];
     if (p.csv) { att.push(Utilities.newBlob('\ufeff' + reportCsv_(rows, rm), 'text/csv', file + '.csv')); names.push('CSV'); }
     if (p.pdf) {
-      const html = reportPdfHtml_(rows, rm, st, { period: period, filters: filters, by: by, stamp: stamp });
-      att.push(HtmlService.createHtmlOutput(html).getBlob().getAs('application/pdf').setName(file + '.pdf')); names.push('PDF');
+      // v5.2: the dashboard sends the PDF of its own print layout (same as «طباعة التقرير»); the server PDF is only a fallback
+      const data = typeof p.pdfData === 'string' ? p.pdfData.replace(/^data:[^,]*,/, '') : '';
+      let blob = null;
+      if (data && data.length < 20 * 1024 * 1024) {
+        const bytes = Utilities.base64Decode(data);
+        if (bytes.length > 4 && String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]) === '%PDF') blob = Utilities.newBlob(bytes, 'application/pdf', file + '.pdf');
+      }
+      if (!blob) {
+        const html = reportPdfHtml_(rows, rm, st, { period: period, filters: filters, by: by, stamp: stamp });
+        blob = HtmlService.createHtmlOutput(html).getBlob().getAs('application/pdf').setName(file + '.pdf');
+      }
+      att.push(blob); names.push('PDF');
     }
     const html = reportMailHtml_(rows, st, { period: period, filters: filters, by: by, stamp: stamp, note: String(p.note || '').slice(0, 2000), files: names });
     const from = mail_({ to: to.join(','), cc: cc.join(','), subject: subject, htmlBody: html, attachments: att }, s);
@@ -1582,11 +1592,32 @@ function reportMailHtml_(rows, st, o) {
   ].filter(Boolean));
   const body = (o.note ? p_(esc_(o.note).replace(/\n/g, '<br>')) : p_(E_('مرفق تقرير حجوزات جلسات Coffee with IT وفق الفلاتر المختارة في لوحة الإدارة.', 'Please find the Coffee with IT bookings report, filtered as selected in the admin dashboard.'))) +
     meta + kpiHtml +
-    list(E_('مقدمو الجلسات', 'Presenters'), st.presenters, a => a[1] + ' · ' + minsLabel_(a[2])) +
+    presentersTable_(st.presenters, cell) +
     list(E_('أكثر المواضيع طلبًا', 'Top topics'), st.topics, a => String(a[1])) +
     list(E_('أكثر الإدارات حجزًا', 'Top departments'), st.depts, a => String(a[1])) + table;
   return layout_({ title: E_('تقرير حجوزات Coffee with IT', 'Coffee with IT bookings report'), subtitle: o.period, preheader: E_('تقرير الحجوزات: ', 'Bookings report: ') + o.period + ' · ' + rows.length,
     accent: C.purple, body: body });
+}
+
+/** v5.1 — presenters as a real table: one value per column (no mixed Arabic/number text that Outlook reorders). */
+function presentersTable_(arr, cell) {
+  if (!arr.length) return '';
+  const th = 'padding:8px 10px;font-size:12px;color:#ffffff;background:' + C.purple + ';white-space:nowrap';
+  const num = cell + ';text-align:center;font-weight:bold;white-space:nowrap';
+  const tot = arr.reduce((t, a) => [t[0] + a[1], t[1] + a[2]], [0, 0]);
+  const avg = (n, m) => n && m ? Math.round(m / n) : '—';
+  return sectionTitle_(E_('مقدمو الجلسات', 'Presenters')) +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;border:1px solid ' + C.line + ';border-collapse:collapse">' +
+    '<tr><td bgcolor="' + C.purple + '" style="' + th + ';text-align:start">' + E_('مقدم الجلسة', 'Presenter') + '</td>' +
+      '<td bgcolor="' + C.purple + '" style="' + th + ';text-align:center">' + E_('عدد الجلسات', 'Sessions') + '</td>' +
+      '<td bgcolor="' + C.purple + '" style="' + th + ';text-align:center">' + E_('إجمالي الدقائق', 'Total minutes') + '</td>' +
+      '<td bgcolor="' + C.purple + '" style="' + th + ';text-align:center">' + E_('متوسط الجلسة (دقيقة)', 'Avg. per session (min)') + '</td></tr>' +
+    arr.map(a => '<tr><td style="' + cell + '">' + keepLatin_(esc_(a[0])) + '</td>' +
+      '<td dir="ltr" style="' + num + '">' + a[1] + '</td><td dir="ltr" style="' + num + '">' + a[2] + '</td><td dir="ltr" style="' + num + '">' + avg(a[1], a[2]) + '</td></tr>').join('') +
+    (arr.length > 1 ? '<tr><td bgcolor="' + C.light + '" style="' + cell + ';font-weight:bold;background:' + C.light + '">' + E_('الإجمالي', 'Total') + '</td>' +
+      '<td dir="ltr" bgcolor="' + C.light + '" style="' + num + ';background:' + C.light + '">' + tot[0] + '</td><td dir="ltr" bgcolor="' + C.light + '" style="' + num + ';background:' + C.light + '">' + tot[1] + '</td>' +
+      '<td dir="ltr" bgcolor="' + C.light + '" style="' + num + ';background:' + C.light + '">' + avg(tot[0], tot[1]) + '</td></tr>' : '') +
+    '</table>';
 }
 
 /** Full printable report (A4 landscape) converted to PDF by Apps Script. */
@@ -1612,6 +1643,10 @@ function reportPdfHtml_(rows, rm, st, o) {
       (o.filters ? ' · ' + E_('الفلاتر: ', 'Filters: ') + esc_(o.filters) : '') + '</div>' +
     '<div class="m">' + E_('أُعدّ بواسطة ', 'Prepared by ') + '<span class="n">' + esc_(o.by) + '</span> · <span class="n">' + esc_(o.stamp) + '</span> · v' + APP_VERSION + '</div>' +
     '<table class="k"><tr>' + kp.map(k => '<td><b class="n">' + esc_(k[0]) + '</b>' + k[1] + '</td>').join('') + '</tr></table>' +
+    (st.presenters.length ? '<h2 style="font-size:12px;color:#3a1464;margin:8px 0 2px">' + E_('مقدمو الجلسات', 'Presenters') + '</h2><table class="t" style="width:60%"><thead><tr><th>' +
+      [E_('مقدم الجلسة', 'Presenter'), E_('عدد الجلسات', 'Sessions'), E_('إجمالي الدقائق', 'Total minutes'), E_('متوسط الجلسة (دقيقة)', 'Avg. per session (min)')].join('</th><th>') + '</th></tr></thead><tbody>' +
+      st.presenters.map(a => '<tr><td>' + esc_(a[0]) + '</td><td class="n" style="text-align:center">' + a[1] + '</td><td class="n" style="text-align:center">' + a[2] + '</td><td class="n" style="text-align:center">' + (a[1] && a[2] ? Math.round(a[2] / a[1]) : '—') + '</td></tr>').join('') +
+      '</tbody></table><h2 style="font-size:12px;color:#3a1464;margin:10px 0 2px">' + E_('سجل الحجوزات', 'Bookings') + '</h2>' : '') +
     '<table class="t"><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
     rows.map(b => '<tr><td class="n">' + esc_(b.id) + '</td><td class="n">' + esc_(b.date) + '</td><td class="n">' + esc_(b.time) + '</td><td>' + esc_(b.name) +
       '</td><td>' + esc_(b.department) + '</td><td>' + esc_(topicLabel_(b.topic)) + '</td><td>' + esc_(modeLabelFor_(b.mode) || '') + '</td><td>' + reportStatus_(b) +

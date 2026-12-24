@@ -208,7 +208,7 @@ EN = {
 "بريد جامعي @sr.edu.sa — افصل بين أكثر من بريد بفاصلة.": "University address @sr.edu.sa — separate several with commas.",
 "نسخة إلى (اختياري)": "Cc (optional)", "عنوان الرسالة": "Subject", "رسالة مرافقة (اختياري)": "Covering message (optional)",
 "مثال: مرفق تقرير جلسات هذا الشهر للاطلاع.": "e.g. Please find this month's sessions report attached.",
-"المرفقات": "Attachments", "تقرير PDF": "PDF report", "ملف Excel (CSV)": "Excel file (CSV)",
+"المرفقات": "Attachments", "تقرير PDF": "PDF report", "تقرير PDF (نفس تقرير الطباعة)": "PDF report (same as the printed report)", "جارٍ تجهيز ملف PDF…": "Preparing the PDF…", "تعذّر تحميل مكتبة PDF": "Could not load the PDF library", "ملف Excel (CSV)": "Excel file (CSV)",
 "يتضمن نص الرسالة دائمًا ملخص المؤشرات وأول 40 سجلًا.": "The e-mail body always includes the KPI summary and the first 40 records.",
 "✉ إرسال": "✉ Send", "جارٍ الإرسال…": "Sending…", "أدخل بريد المستلم.": "Enter the recipient's e-mail.",
 "لا توجد سجلات تطابق الفلاتر الحالية. إرسال تقرير فارغ؟": "No records match the current filters. Send an empty report?",
