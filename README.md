@@ -1,4 +1,4 @@
-# Coffee with IT · v4.9
+# Coffee with IT · v5.0
 
 **Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)**
 
@@ -63,6 +63,16 @@ https://script.google.com/home/usersettings. If the refresh token expires or the
 
 **Release routine:** change the files → bump the version everywhere (Code.gs ×2, page badges/demo data, index.html footer, CHANGELOG,
 README) → `cd i18n && python3 build.py` → commit to `main`. To re-deploy the same version, run the workflow by hand with *redeploy* ticked.
+
+## E-mail the report (v5.0+)
+
+Admin dashboard › «تصفية الحجوزات وإعداد التقرير» › **✉ إرسال التقرير بالبريد** — sends the filtered bookings with a KPI summary in the
+e-mail body and optional PDF / Excel (CSV) attachments. Recipients: @sr.edu.sa only (max 20). Each send is logged in the **ReportsSent** sheet
+(created automatically). Sender: the ITOC address (Settings › MailFrom), as for the other e-mails.
+
+## Updating the live app to v5.0
+
+**From v4.9 → v5.0:** push to `main` — deployed automatically. No sheet changes needed (ReportsSent is created on the first report).
 
 ## Help menu and video guide (v4.9+)
 

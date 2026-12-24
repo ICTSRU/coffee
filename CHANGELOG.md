@@ -1,5 +1,19 @@
 # Changelog — Coffee with IT
 
+## v5.0 — 2026-12-24
+- **E-mail the report (admin dashboard).** New «✉ إرسال التقرير بالبريد» button next to CSV / Print in «تصفية الحجوزات وإعداد التقرير».
+  It sends exactly the bookings shown by the current filters:
+  - Dialog: To / Cc (university addresses only, suggestions from admins, team and presenters), subject (pre-filled with the period),
+    optional covering message, attachments **PDF** (A4 landscape, all records) and/or **Excel (CSV)**.
+  - E-mail body (same SRU template as the other e-mails): period, filters, prepared by, KPI cards, presenters, top topics and
+    departments, and the first 40 records.
+  - Report language follows the dashboard language (Arabic / English).
+  - Safeguards: admins only; recipients must be @sr.edu.sa (max 20); CSV cells starting with = + - @ are neutralised.
+  - Every report sent is logged in a new **ReportsSent** sheet (time, sender, recipients, period, filters, records, attachments).
+- **Dashboard KPI:** «مرات الدخول للصفحة» replaced by **«متوسط زمن الجلسة»** — average actual length of delivered sessions with a
+  recorded duration (sign-ins are still logged in the SignIns sheet).
+- Server: topics are read once per request (faster reports).
+
 ## v4.9 — 2026-12-22
 - **Help menu on every page.** New «مساعدة / Help» button in the white brand bar (next to English and dark mode) on the sign-in, booking,
   «جلساتي», rating and admin pages. It opens a menu with:

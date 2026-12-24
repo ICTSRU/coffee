@@ -1,5 +1,5 @@
 /**
- * Coffee with IT — Booking System  ·  v4.9
+ * Coffee with IT — Booking System  ·  v5.0
  * Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)
  *
  * Container-bound Apps Script for the Google Sheet "Coffee with IT — Bookings".
@@ -7,7 +7,7 @@
  * Deploy as Web app → Execute as: Me · Who has access: Anyone within sr.edu.sa
  */
 
-const APP_VERSION = '4.9';
+const APP_VERSION = '5.0';
 const DOMAIN = 'sr.edu.sa';
 const SHEETS = { SETTINGS: 'Settings', SLOTS: 'Slots', BOOKINGS: 'Bookings', SIGNINS: 'SignIns', TOPICS: 'Topics', RATINGS: 'Ratings',
   PRESENTERS: 'Presenters', ADMINS: 'Admins' };
@@ -864,6 +864,7 @@ function adminCancel(id) {
 
 /** Adds a session topic (admin). Returns the full topic list. */
 function addTopic(name, nameEn) {
+  TOPIC_CACHE_ = null;
   const email = requireAdmin_();
   const t = norm_(clean_(name, 150));
   const en = norm_(clean_(nameEn, 150));
@@ -880,6 +881,7 @@ function addTopic(name, nameEn) {
 
 /** Shows / hides a topic in the booking dropdown (admin). Past bookings keep their topic. */
 function setTopicActive(name, active) {
+  TOPIC_CACHE_ = null;
   requireAdmin_();
   const sh = topicsSheet_();
   const vals = sh.getDataRange().getDisplayValues();
@@ -891,6 +893,7 @@ function setTopicActive(name, active) {
 
 /** Sets the English name of a topic (admin) — shown on the English booking page and in English e-mails. */
 function setTopicEn(name, nameEn) {
+  TOPIC_CACHE_ = null;
   requireAdmin_();
   const sh = topicsSheet_();
   const vals = sh.getDataRange().getDisplayValues();
@@ -914,8 +917,10 @@ function topicsSheet_() {
   return sh;
 }
 
+let TOPIC_CACHE_ = null;   // v5.0: read once per execution (topicLabel_ is called for every row of a report)
 function topicRows_() {
-  return topicsSheet_().getDataRange().getDisplayValues().slice(1).filter(r => norm_(r[0]))
+  if (TOPIC_CACHE_) return TOPIC_CACHE_;
+  return TOPIC_CACHE_ = topicsSheet_().getDataRange().getDisplayValues().slice(1).filter(r => norm_(r[0]))
     .map(r => ({ name: norm_(r[0]), active: String(r[1]).toUpperCase() !== 'FALSE', createdAt: r[2] || '', createdBy: r[3] || '', nameEn: norm_(r[4] || '') }));
 }
 
@@ -1440,6 +1445,180 @@ const FONT = "'Cairo', Tahoma, 'Segoe UI', Arial, sans-serif";
 const FONT_CSS_URL = 'https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap';
 
 /** Every booking e-mail goes to the attendee, with a blind copy (BCC) to the copy list. */
+/* ─────────────── v5.0 · E-mail the filtered bookings report (admin) ─────────────── */
+const REPORT_LOG_HEADERS = ['Timestamp', 'SentBy', 'To', 'Cc', 'Period', 'Filters', 'Records', 'Attachments', 'Lang'];
+const REPORT_MAX_RECIPIENTS = 20;
+const REPORT_MAX_ROWS_IN_MAIL = 40;
+
+/**
+ * Sends the report the admin is looking at (the booking IDs after the filters) by e-mail.
+ * p = {to, cc, subject, note, ids:[…], period, filters, csv:bool, pdf:bool, lang}
+ * Recipients must be university addresses (@sr.edu.sa): the report holds staff names and e-mails.
+ */
+function emailReport(p) {
+  const by = requireAdmin_();
+  p = p || {};
+  const parse = v => String(v || '').split(/[;,\s]+/).map(x => x.trim().toLowerCase()).filter(Boolean);
+  const to = parse(p.to), cc = parse(p.cc).filter(x => to.indexOf(x) === -1);
+  const all = to.concat(cc);
+  if (!to.length) throw new Error('أدخل بريد المستلم.');
+  const bad = all.filter(x => !new RegExp('^[^@\\s]+@' + DOMAIN.replace(/\./g, '\\.') + '$').test(x));
+  if (bad.length) throw new Error('يُرسل التقرير إلى البريد الجامعي فقط (@' + DOMAIN + '): ' + bad.join('، '));
+  if (all.length > REPORT_MAX_RECIPIENTS) throw new Error('الحد الأقصى ' + REPORT_MAX_RECIPIENTS + ' مستلمًا في الرسالة الواحدة.');
+
+  ensureBookingHeaders_();
+  const s = getSettings_();
+  const want = {}; (p.ids || []).forEach(id => { want[String(id)] = 1; });
+  const rows = sheet_(SHEETS.BOOKINGS).getDataRange().getDisplayValues().slice(1)
+    .filter(r => r[COL.BookingId] && want[r[COL.BookingId]])
+    .map(r => adminBooking_(r, s))
+    .sort((a, b) => (a.date + a.time) < (b.date + b.time) ? -1 : 1);
+  const rm = {}; ratingRows_().forEach(x => { rm[x.BookingId] = { rating: Number(x.Rating) || 0, comment: x.Comment || '' }; });
+
+  const lang = p.lang === 'en' ? 'en' : 'ar';
+  return withLang_(lang, () => {
+    const st = reportStats_(rows, rm);
+    const stamp = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm');
+    const period = String(p.period || E_('كل الفترات', 'All dates')).slice(0, 200);
+    const filters = String(p.filters || '').slice(0, 500);
+    const subject = String(p.subject || '').trim().slice(0, 200) || E_('تقرير حجوزات Coffee with IT — ', 'Coffee with IT bookings report — ') + period;
+    const file = 'CoffeeWithIT_Report_' + Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    const att = [], names = [];
+    if (p.csv) { att.push(Utilities.newBlob('\ufeff' + reportCsv_(rows, rm), 'text/csv', file + '.csv')); names.push('CSV'); }
+    if (p.pdf) {
+      const html = reportPdfHtml_(rows, rm, st, { period: period, filters: filters, by: by, stamp: stamp });
+      att.push(HtmlService.createHtmlOutput(html).getBlob().getAs('application/pdf').setName(file + '.pdf')); names.push('PDF');
+    }
+    const html = reportMailHtml_(rows, st, { period: period, filters: filters, by: by, stamp: stamp, note: String(p.note || '').slice(0, 2000), files: names });
+    const from = mail_({ to: to.join(','), cc: cc.join(','), subject: subject, htmlBody: html, attachments: att }, s);
+    try {
+      const sh = reportLogSheet_();
+      sh.appendRow([new Date(), by, to.join(', '), cc.join(', '), period, filters, rows.length, names.join(' + ') || '—', lang]);
+    } catch (err) { console.warn('report log: ' + err); }
+    return { ok: true, to: to.join(', '), cc: cc.join(', '), count: rows.length, from: from, files: names };
+  });
+}
+
+function reportLogSheet_() {
+  const ss = SpreadsheetApp.getActive();
+  let sh = ss.getSheetByName('ReportsSent');
+  if (!sh) { sh = ss.insertSheet('ReportsSent'); sh.appendRow(REPORT_LOG_HEADERS); sh.setFrozenRows(1); sh.getRange(1, 1, 1, REPORT_LOG_HEADERS.length).setFontWeight('bold'); }
+  return sh;
+}
+
+function reportStats_(rows, rm) {
+  const conf = rows.filter(b => b.status === 'Confirmed');
+  const att = conf.filter(b => b.attendance === 'Attended').length, nos = conf.filter(b => b.attendance === 'No-show').length;
+  const rated = conf.filter(b => rm[b.id] && rm[b.id].rating);
+  const people = {}; conf.forEach(b => { people[b.email] = 1; });
+  const count = key => { const m = {}; conf.forEach(b => { const k = key(b); if (k) m[k] = (m[k] || 0) + 1; }); return Object.keys(m).map(k => [k, m[k]]).sort((a, b) => b[1] - a[1]); };
+  const pres = {}; conf.forEach(b => { if (!b.presenter) return; const x = pres[b.presenter] = pres[b.presenter] || { n: 0, min: 0 }; x.n++; x.min += b.durationMin || 0; });
+  return {
+    total: rows.length, confirmed: conf.length, cancelled: rows.length - conf.length, people: Object.keys(people).length,
+    upcoming: conf.filter(b => !b.ended).length, attended: att, noShow: nos,
+    rate: att + nos ? Math.round(att * 100 / (att + nos)) + '%' : '—',
+    zoom: conf.filter(b => b.mode === 'zoom').length, onsite: conf.filter(b => b.mode !== 'zoom').length,
+    minutes: conf.reduce((n, b) => n + (b.durationMin || 0), 0),
+    avgMin: (function () { const t = conf.filter(b => b.durationMin > 0); return t.length ? Math.round(t.reduce((n, b) => n + b.durationMin, 0) / t.length) : '—'; })(),
+    avgRating: rated.length ? (rated.reduce((n, b) => n + rm[b.id].rating, 0) / rated.length).toFixed(1) + ' / 5' : '—', ratings: rated.length,
+    topics: count(b => b.topicOther ? E_('موضوع مقترح من الموظف', 'Employee-suggested topic') : topicLabel_(b.topic)).slice(0, 5),
+    depts: count(b => b.department).slice(0, 5),
+    presenters: Object.keys(pres).map(k => [k, pres[k].n, pres[k].min]).sort((a, b) => b[1] - a[1])
+  };
+}
+
+function reportStatus_(b) {
+  if (b.status !== 'Confirmed') return E_('ملغى', 'Cancelled');
+  if (b.attendance === 'Attended') return E_('حضر', 'Attended');
+  if (b.attendance === 'No-show') return E_('لم يحضر', 'No-show');
+  return b.ended ? E_('منتهية', 'Ended') : E_('قادمة', 'Upcoming');
+}
+
+function reportCsv_(rows, rm) {
+  const head = LANG_ === 'en'
+    ? ['Booking no.', 'Registered at', 'Date', 'Day', 'Time', 'Topic', 'Topic type', 'Name', 'E-mail', 'Department', 'Extension', 'Attendance', 'Location (office)', 'Status', 'Actual attendance', 'Presenter', 'Duration (min)', 'Session notes', 'Employee notes', 'Rating (1-5)', 'Rating comment', 'Thank-you sent', 'Language']
+    : ['رقم الحجز', 'تاريخ التسجيل', 'التاريخ', 'اليوم', 'الوقت', 'الموضوع', 'نوع الموضوع', 'الاسم', 'البريد', 'الإدارة', 'التحويلة', 'طريقة الحضور', 'مكان الجلسة (المكتب)', 'الحالة', 'الحضور الفعلي', 'مقدم الجلسة', 'الوقت المستغرق (دقيقة)', 'ملاحظات الجلسة', 'ملاحظات الموظف', 'التقييم (1-5)', 'تعليق التقييم', 'إرسال الشكر', 'اللغة'];
+  const day = ds => { const d = toDateTime_(ds, '12:00'); return LANG_ === 'en' ? EN_DAYS[d.getDay()] : AR_DAYS[d.getDay()]; };
+  const att = { Attended: E_('حضر', 'Attended'), 'No-show': E_('لم يحضر', 'No-show') };
+  const lines = [head].concat(rows.map(b => [b.id, b.timestamp, b.date, day(b.date), b.time, topicLabel_(b.topic),
+    b.topicOther ? E_('مقترح من الموظف', 'Suggested by employee') : E_('من القائمة', 'From the list'), b.name, b.email, b.department, b.extension,
+    modeLabelFor_(b.mode) || '', b.location || '', b.status === 'Confirmed' ? E_('مؤكد', 'Confirmed') : E_('ملغى', 'Cancelled'), att[b.attendance] || '',
+    b.presenter || '', b.durationMin || '', b.adminNotes || '', b.notes || '', rm[b.id] ? rm[b.id].rating || '' : '', rm[b.id] ? rm[b.id].comment : '',
+    b.thanksSentAt || '', b.lang === 'en' ? 'English' : 'العربية']));
+  return lines.map(r => r.map(v => { v = String(v == null ? '' : v); if (/^[=+\-@]/.test(v)) v = "'" + v; return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')).join('\r\n');
+}
+
+/** Short table for the e-mail body (Outlook-safe inline styles). */
+function reportMailHtml_(rows, st, o) {
+  const cell = 'padding:8px 10px;border-top:1px solid ' + C.line + ';font-size:13px;vertical-align:top';
+  const kpis = [[st.confirmed, E_('حجوزات مؤكدة', 'Confirmed')], [st.people, E_('موظفًا', 'Employees')], [st.upcoming, E_('جلسات قادمة', 'Upcoming')],
+    [st.rate, E_('نسبة الحضور', 'Attendance rate')], [st.avgMin, E_('متوسط زمن الجلسة (دقيقة)', 'Avg. session length (min)')], [st.avgRating, E_('متوسط التقييم', 'Average rating')]];
+  const kpiHtml = '<table role="presentation" width="100%" cellpadding="0" cellspacing="6" border="0" style="margin:6px 0 14px">' +
+    [0, 3].map(i => '<tr>' + kpis.slice(i, i + 3).map(k => '<td width="33%" align="center" bgcolor="' + C.light + '" style="background:' + C.light + ';border-radius:6px;padding:10px 6px">' +
+      '<div dir="ltr" style="font-size:22px;font-weight:bold;color:' + C.purple + ';line-height:1.3">' + esc_(k[0]) + '</div>' +
+      '<div style="font-size:12px;color:' + C.muted + '">' + k[1] + '</div></td>').join('') + '</tr>').join('') + '</table>';
+  const list = (title, arr, fmt) => arr.length ? sectionTitle_(title) + '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:0 0 12px;border:1px solid ' + C.line + ';border-radius:6px;border-collapse:separate">' +
+    arr.map((a, i) => '<tr><td style="' + cell + (i ? '' : ';border-top:0') + '">' + keepLatin_(esc_(a[0])) + '</td><td align="center" style="' + cell + (i ? '' : ';border-top:0') + ';width:120px;font-weight:bold;white-space:nowrap">' + fmt(a) + '</td></tr>').join('') + '</table>' : '';
+  const shown = rows.slice(0, REPORT_MAX_ROWS_IN_MAIL);
+  const th = 'padding:8px 10px;font-size:12px;color:#ffffff;background:' + C.purple + ';text-align:start;white-space:nowrap';
+  const table = rows.length ? sectionTitle_(E_('سجل الحجوزات', 'Bookings')) +
+    '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid ' + C.line + ';border-collapse:collapse">' +
+    '<tr>' + [E_('التاريخ', 'Date'), E_('الاسم', 'Name'), E_('الموضوع', 'Topic'), E_('الحضور', 'Mode'), E_('الحالة', 'Status'), E_('المقدم', 'Presenter')]
+      .map(h => '<td bgcolor="' + C.purple + '" style="' + th + '">' + h + '</td>').join('') + '</tr>' +
+    shown.map(b => '<tr><td style="' + cell + ';white-space:nowrap" dir="ltr">' + esc_(b.date) + '<br>' + esc_(b.time) + '</td>' +
+      '<td style="' + cell + '">' + esc_(b.name) + '<div style="font-size:11px;color:' + C.muted + '">' + esc_(b.department) + '</div></td>' +
+      '<td style="' + cell + '">' + topicHtml_(topicLabel_(b.topic)) + '</td>' +
+      '<td style="' + cell + '">' + esc_(modeLabelFor_(b.mode) || '') + '</td>' +
+      '<td style="' + cell + ';white-space:nowrap">' + reportStatus_(b) + '</td>' +
+      '<td style="' + cell + '">' + esc_(b.presenter || '—') + '</td></tr>').join('') + '</table>' +
+    (rows.length > shown.length ? p_('<span style="font-size:13px;color:' + C.muted + '">' + E_('يعرض البريد أول ' + shown.length + ' سجلًا من ' + rows.length + ' — السجل الكامل في المرفق.', 'Showing the first ' + shown.length + ' of ' + rows.length + ' records — the full list is attached.') + '</span>') : '')
+    : p_(E_('لا توجد حجوزات تطابق الفلاتر المختارة.', 'No bookings match the selected filters.'));
+  const meta = detailsCard_([
+    [E_('الفترة', 'Period'), esc_(o.period)],
+    [E_('عدد السجلات', 'Records'), '<span dir="ltr">' + rows.length + '</span>' + (st.cancelled ? ' <span style="font-weight:normal;color:' + C.muted + '">(' + E_('منها ' + st.cancelled + ' ملغى', st.cancelled + ' cancelled') + ')</span>' : '')],
+    o.filters ? [E_('الفلاتر', 'Filters'), esc_(o.filters)] : null,
+    [E_('أعدّه', 'Prepared by'), '<span dir="ltr">' + esc_(o.by) + '</span> · <span dir="ltr">' + esc_(o.stamp) + '</span>'],
+    o.files.length ? [E_('المرفقات', 'Attachments'), o.files.map(f => f === 'CSV' ? 'Excel (CSV)' : 'PDF').join(' + ')] : null
+  ].filter(Boolean));
+  const body = (o.note ? p_(esc_(o.note).replace(/\n/g, '<br>')) : p_(E_('مرفق تقرير حجوزات جلسات Coffee with IT وفق الفلاتر المختارة في لوحة الإدارة.', 'Please find the Coffee with IT bookings report, filtered as selected in the admin dashboard.'))) +
+    meta + kpiHtml +
+    list(E_('مقدمو الجلسات', 'Presenters'), st.presenters, a => a[1] + ' · ' + minsLabel_(a[2])) +
+    list(E_('أكثر المواضيع طلبًا', 'Top topics'), st.topics, a => String(a[1])) +
+    list(E_('أكثر الإدارات حجزًا', 'Top departments'), st.depts, a => String(a[1])) + table;
+  return layout_({ title: E_('تقرير حجوزات Coffee with IT', 'Coffee with IT bookings report'), subtitle: o.period, preheader: E_('تقرير الحجوزات: ', 'Bookings report: ') + o.period + ' · ' + rows.length,
+    accent: C.purple, body: body });
+}
+
+/** Full printable report (A4 landscape) converted to PDF by Apps Script. */
+function reportPdfHtml_(rows, rm, st, o) {
+  const dir = LANG_ === 'en' ? 'ltr' : 'rtl';
+  const img = k => MAIL_IMG[k] ? 'data:image/png;base64,' + MAIL_IMG[k] : '';
+  const kp = [[st.confirmed, E_('حجوزات مؤكدة', 'Confirmed')], [st.cancelled, E_('ملغاة', 'Cancelled')], [st.upcoming, E_('قادمة', 'Upcoming')],
+    [st.attended + ' / ' + st.noShow, E_('حضر / لم يحضر', 'Attended / no-show')], [st.rate, E_('نسبة الحضور', 'Attendance rate')],
+    [st.onsite + ' / ' + st.zoom, E_('حضوري / عن بُعد', 'In person / remote')], [st.minutes, E_('دقيقة جلسات', 'Session minutes')], [st.avgMin, E_('متوسط زمن الجلسة', 'Avg. session length')], [st.avgRating, E_('متوسط التقييم', 'Average rating')]];
+  const head = [E_('رقم الحجز', 'Booking'), E_('التاريخ', 'Date'), E_('الوقت', 'Time'), E_('الاسم', 'Name'), E_('الإدارة', 'Department'), E_('الموضوع', 'Topic'),
+    E_('الحضور', 'Mode'), E_('الحالة', 'Status'), E_('المقدم', 'Presenter'), E_('المدة', 'Min'), E_('التقييم', 'Rating')];
+  return '<!doctype html><html dir="' + dir + '" lang="' + LANG_ + '"><head><meta charset="utf-8"><style>' +
+    '@page{size:A4 landscape;margin:12mm}body{font-family:Arial,Tahoma,sans-serif;color:#241436;font-size:10px;direction:' + dir + '}' +
+    '.top{display:table;width:100%;border-bottom:3px solid #0a6eaa;padding-bottom:6px;margin-bottom:8px}.top div{display:table-cell;vertical-align:middle}' +
+    'h1{font-size:17px;color:#3a1464;margin:6px 0 2px}.m{color:#6b5a80;font-size:10px}' +
+    '.k{width:100%;border-collapse:separate;border-spacing:4px;margin:6px 0}.k td{background:#f0ebf8;text-align:center;padding:6px;border-radius:4px}.k b{display:block;font-size:15px;color:#501e8c}' +
+    'table.t{width:100%;border-collapse:collapse;margin-top:6px}.t th{background:#501e8c;color:#fff;padding:5px;font-size:9.5px;text-align:' + (dir === 'rtl' ? 'right' : 'left') + '}' +
+    '.t td{border-bottom:1px solid #e2dbec;padding:4px 5px;vertical-align:top}.t tr:nth-child(even) td{background:#faf8fd}.n{direction:ltr;unicode-bidi:embed;white-space:nowrap}' +
+    '</style></head><body>' +
+    '<div class="top"><div><img src="' + img('sru') + '" height="30"></div><div style="text-align:' + (dir === 'rtl' ? 'left' : 'right') + '"><img src="' + img('ictd') + '" height="36"></div></div>' +
+    '<h1>' + E_('تقرير حجوزات جلسات Coffee with IT', 'Coffee with IT bookings report') + '</h1>' +
+    '<div class="m">' + E_('الفترة: ', 'Period: ') + esc_(o.period) + ' · ' + E_('عدد السجلات: ', 'Records: ') + rows.length +
+      (o.filters ? ' · ' + E_('الفلاتر: ', 'Filters: ') + esc_(o.filters) : '') + '</div>' +
+    '<div class="m">' + E_('أُعدّ بواسطة ', 'Prepared by ') + '<span class="n">' + esc_(o.by) + '</span> · <span class="n">' + esc_(o.stamp) + '</span> · v' + APP_VERSION + '</div>' +
+    '<table class="k"><tr>' + kp.map(k => '<td><b class="n">' + esc_(k[0]) + '</b>' + k[1] + '</td>').join('') + '</tr></table>' +
+    '<table class="t"><thead><tr>' + head.map(h => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' +
+    rows.map(b => '<tr><td class="n">' + esc_(b.id) + '</td><td class="n">' + esc_(b.date) + '</td><td class="n">' + esc_(b.time) + '</td><td>' + esc_(b.name) +
+      '</td><td>' + esc_(b.department) + '</td><td>' + esc_(topicLabel_(b.topic)) + '</td><td>' + esc_(modeLabelFor_(b.mode) || '') + '</td><td>' + reportStatus_(b) +
+      '</td><td>' + esc_(b.presenter || '') + '</td><td class="n">' + (b.durationMin || '') + '</td><td class="n">' + (rm[b.id] && rm[b.id].rating ? rm[b.id].rating : '') + '</td></tr>').join('') +
+    '</tbody></table></body></html>';
+}
+
 function send_(to, subject, html, s) {
   const msg = { to: to, subject: subject, htmlBody: html };
   const bcc = copyList_(s, to);
@@ -1464,6 +1643,8 @@ function mail_(msg, s) {
   const me = String(Session.getEffectiveUser().getEmail() || '').toLowerCase();
   const opts = { htmlBody: msg.htmlBody, name: MAIL_FROM_NAME, replyTo: MAIL_REPLY_TO };
   if (msg.bcc) opts.bcc = msg.bcc;
+  if (msg.cc) opts.cc = msg.cc;
+  if (msg.attachments && msg.attachments.length) opts.attachments = msg.attachments;
   const inline = mailImages_(msg.htmlBody);
   if (Object.keys(inline).length) opts.inlineImages = inline;
   let used = me;
