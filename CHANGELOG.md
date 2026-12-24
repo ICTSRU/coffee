@@ -1,5 +1,9 @@
 # Changelog — Coffee with IT
 
+## v5.5 — 2026-12-24
+- **ITOC logo at the end of the report** («طباعة التقرير / PDF» and the PDF attached to the report e-mail), with the support line
+  (Dial * · servicedesk@sr.edu.sa · IT Operations Center). Also added to the fallback server PDF.
+
 ## v5.4 — 2026-12-24
 - **Report order** («طباعة التقرير / PDF» and the PDF attached to the report e-mail): dashboard (KPIs) → مقدمو الجلسات → تقييم الجلسات →
   الحجوزات حسب الموضوع / حسب الإدارة → طريقة الحضور → الحجوزات حسب اليوم → سجل الحجوزات. The on-screen dashboard keeps the bookings log

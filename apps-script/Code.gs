@@ -1,5 +1,5 @@
 /**
- * Coffee with IT — Booking System  ·  v5.4
+ * Coffee with IT — Booking System  ·  v5.5
  * Sulaiman Al Rajhi University · ICTD · IT Operations Center (ITOC)
  *
  * Container-bound Apps Script for the Google Sheet "Coffee with IT — Bookings".
@@ -7,7 +7,7 @@
  * Deploy as Web app → Execute as: Me · Who has access: Anyone within sr.edu.sa
  */
 
-const APP_VERSION = '5.4';
+const APP_VERSION = '5.5';
 const DOMAIN = 'sr.edu.sa';
 const SHEETS = { SETTINGS: 'Settings', SLOTS: 'Slots', BOOKINGS: 'Bookings', SIGNINS: 'SignIns', TOPICS: 'Topics', RATINGS: 'Ratings',
   PRESENTERS: 'Presenters', ADMINS: 'Admins' };
@@ -1652,7 +1652,10 @@ function reportPdfHtml_(rows, rm, st, o) {
     rows.map(b => '<tr><td class="n">' + esc_(b.id) + '</td><td class="n">' + esc_(b.date) + '</td><td class="n">' + esc_(b.time) + '</td><td>' + esc_(b.name) +
       '</td><td>' + esc_(b.department) + '</td><td>' + esc_(topicLabel_(b.topic)) + '</td><td>' + esc_(modeLabelFor_(b.mode) || '') + '</td><td>' + reportStatus_(b) +
       '</td><td>' + esc_(b.presenter || '') + '</td><td class="n">' + (b.durationMin || '') + '</td><td class="n">' + (rm[b.id] && rm[b.id].rating ? rm[b.id].rating : '') + '</td></tr>').join('') +
-    '</tbody></table></body></html>';
+    '</tbody></table>' +
+    '<div style="margin-top:12px;padding-top:8px;border-top:2px solid #501e8c;display:table;width:100%"><div style="display:table-cell;vertical-align:middle"><img src="' + img('itoc') + '" height="40"></div>' +
+    '<div style="display:table-cell;vertical-align:middle;direction:ltr;text-align:left;font-size:9.5px">For Support: Dial <b>*</b> or Send email to: <b>servicedesk@sr.edu.sa</b><br>IT Operations Center (ITOC)</div></div>' +
+    '</body></html>';
 }
 
 function send_(to, subject, html, s) {
